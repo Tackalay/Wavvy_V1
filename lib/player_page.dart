@@ -1,191 +1,183 @@
+// lib/player_page.dart
+
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:on_audio_query/on_audio_query.dart';
-import 'package:just_audio/just_audio.dart';
+import 'package:provider/provider.dart';
+import 'providers/playlist_provider.dart';
 
 class PlayerPage extends StatefulWidget {
-  final SongModel cancion;
-  final AudioPlayer player;
-
-  const PlayerPage({Key? key, required this.cancion, required this.player})
-    : super(key: key);
+  const PlayerPage({Key? key}) : super(key: key);
 
   @override
   State<PlayerPage> createState() => _PlayerPageState();
 }
 
 class _PlayerPageState extends State<PlayerPage> {
-  bool isPlaying = false;
-
-  @override
-  void initState() {
-    super.initState();
-
-    widget.player
-        .setAudioSource(AudioSource.uri(Uri.parse(widget.cancion.uri!)))
-        .then((_) => widget.player.play());
-
-    widget.player.playingStream.listen((playing) {
-      setState(() {
-        isPlaying = playing;
-      });
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
 
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Fondo desenfocado
-          QueryArtworkWidget(
-            id: widget.cancion.id,
-            type: ArtworkType.AUDIO,
-            artworkFit: BoxFit.cover,
-            nullArtworkWidget: Container(
-              color: Colors.grey.shade800,
-              child: const Icon(
-                Icons.music_note,
-                size: 100,
-                color: Colors.white,
+    return Consumer<PlaylistProvider>(
+      builder: (context, provider, child) {
+        final currentSong = provider.currentSong;
+        final isPlaying = provider.isPlaying;
+        final currentDuration = provider.currentDuration;
+        final totalDuration = provider.totalDuration;
+
+        if (currentSong == null) {
+          return Scaffold(
+            backgroundColor: Colors.grey.shade900,
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        return Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Fondo desenfocado
+              QueryArtworkWidget(
+                id: currentSong.id, // <-- 9. Usamos 'currentSong'
+                type: ArtworkType.AUDIO,
+                artworkFit: BoxFit.cover,
+                nullArtworkWidget: Container(
+                  color: Colors.grey.shade800,
+                  child: const Icon(
+                    Icons.music_note,
+                    size: 100,
+                    color: Colors.white,
+                  ),
+                ),
               ),
-            ),
-          ),
 
-          // Capa de desenfoque
-          BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-            child: Container(color: Colors.black.withOpacity(0.5)),
-          ),
+              // Capa de desenfoque
+              BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+                child: Container(color: Colors.black.withOpacity(0.5)),
+              ),
 
-          // Contenido
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                children: [
-                  const SizedBox(height: 32),
+              // Contenido
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 32),
 
-                  // Portada grande
-                  SizedBox(
-                    height: screenWidth * 0.8,
-                    width: screenWidth * 0.8,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: QueryArtworkWidget(
-                        id: widget.cancion.id,
-                        type: ArtworkType.AUDIO,
-                        artworkFit: BoxFit.cover,
-                        nullArtworkWidget: Container(
-                          color: Colors.grey.shade800,
-                          child: const Icon(
-                            Icons.music_note,
-                            size: 100,
-                            color: Colors.white,
+                      // Portada grande
+                      SizedBox(
+                        height: screenWidth * 0.8,
+                        width: screenWidth * 0.8,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: QueryArtworkWidget(
+                            id: currentSong.id,
+                            type: ArtworkType.AUDIO,
+                            artworkFit: BoxFit.cover,
+                            nullArtworkWidget: Container(
+                              color: Colors.grey.shade800,
+                              child: const Icon(
+                                Icons.music_note,
+                                size: 100,
+                                color: Colors.white,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
 
-                  const SizedBox(height: 32),
+                      const SizedBox(height: 32),
 
-                  // Título
-                  Text(
-                    widget.cancion.title,
-                    style: const TextStyle(color: Colors.white, fontSize: 22),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    widget.cancion.artist ?? "Artista desconocido",
-                    style: TextStyle(color: Colors.grey.shade300),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Controles de reproducción
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        icon: const Icon(
-                          Icons.skip_previous,
+                      // Título
+                      Text(
+                        currentSong.title,
+                        style: const TextStyle(
                           color: Colors.white,
-                          size: 40,
+                          fontSize: 22,
                         ),
-                        onPressed: () {},
+                        textAlign: TextAlign.center,
                       ),
-                      IconButton(
-                        icon: Icon(
-                          isPlaying ? Icons.pause_circle : Icons.play_circle,
-                          color: Colors.white,
-                          size: 64,
-                        ),
-                        onPressed: () {
-                          isPlaying
-                              ? widget.player.pause()
-                              : widget.player.play();
-                        },
+                      const SizedBox(height: 8),
+                      Text(
+                        currentSong.artist ?? "Artista desconocido",
+                        style: TextStyle(color: Colors.grey.shade300),
                       ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.skip_next,
-                          color: Colors.white,
-                          size: 40,
-                        ),
-                        onPressed: () {},
-                      ),
-                    ],
-                  ),
+                      const SizedBox(height: 32),
 
-                  // Barra de progreso
-                  StreamBuilder<Duration>(
-                    stream: widget.player.positionStream,
-                    builder: (context, snapshot) {
-                      final position = snapshot.data ?? Duration.zero;
-                      final duration = widget.player.duration ?? Duration.zero;
+                      // Controles de reproducción
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            icon: const Icon(
+                              Icons.skip_previous,
+                              color: Colors.white,
+                              size: 40,
+                            ),
 
-                      return Column(
+                            onPressed: provider.playPreviousSong,
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              isPlaying
+                                  ? Icons.pause_circle
+                                  : Icons.play_circle,
+                              color: Colors.white,
+                              size: 64,
+                            ),
+                            onPressed: () {
+                              isPlaying ? provider.pause() : provider.play();
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.skip_next,
+                              color: Colors.white,
+                              size: 40,
+                            ),
+
+                            onPressed: provider.playNextSong,
+                          ),
+                        ],
+                      ),
+
+                      Column(
                         children: [
                           Slider(
                             activeColor: Colors.white,
                             inactiveColor: Colors.grey.shade600,
-                            value: position.inSeconds.toDouble(),
-                            max: duration.inSeconds > 0
-                                ? duration.inSeconds.toDouble()
+                            value: currentDuration.inSeconds.toDouble(),
+                            max: totalDuration.inSeconds > 0
+                                ? totalDuration.inSeconds.toDouble()
                                 : 1.0,
                             onChanged: (value) {
-                              widget.player.seek(
-                                Duration(seconds: value.toInt()),
-                              );
+                              provider.seek(Duration(seconds: value.toInt()));
                             },
                           ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                _formatDuration(position),
+                                _formatDuration(currentDuration),
                                 style: const TextStyle(color: Colors.white),
                               ),
                               Text(
-                                _formatDuration(duration),
+                                _formatDuration(totalDuration),
                                 style: const TextStyle(color: Colors.white),
                               ),
                             ],
                           ),
                         ],
-                      );
-                    },
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
